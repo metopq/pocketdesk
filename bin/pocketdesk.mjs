@@ -6,26 +6,34 @@ import { fetchGmailMessages, getDemoEmails, sendGmailReply } from '../src/gmail/
 import { runAssistantTask } from '../src/ai/assistant.mjs';
 import { sendTelegramMessage, startTelegramBotLoop } from '../src/channels/telegram.mjs';
 import { createCloudApp } from '../src/server/cloud-server.mjs';
-
 import { LicenseStore } from '../src/server/licenses.mjs';
+import {
+  getPhoneBattery,
+  getPhoneNotifications,
+  sendPhoneSms,
+  setPhoneClipboard,
+  speakOnPhone,
+} from '../src/phone/termux-bridge.mjs';
 
 const VERSION = '1.0.0';
 
 function printHelp() {
-  console.log(`pocketdesk v${VERSION} — Termux AI Assistant for Gmail, Telegram & WhatsApp Cloud
+  console.log(`pocketdesk v${VERSION} — Termux AI Assistant for Gmail, Telegram, Phone & WhatsApp Cloud
 
 Usage:
   pocketdesk demo                         Preview AI digest & draft safety gate on sample emails
-  pocketdesk setup                        Configure Gmail App Password, AI key & Telegram token
+  pocketdesk chat                         Interactive conversational AI assistant (talk, ask, draft)
+  pocketdesk write "<prompt>"             Write a custom message or reply to any message
   pocketdesk digest [--unread] [--send]   Summarize your inbox (optionally push to Telegram)
   pocketdesk ask "<question>"             Ask AI about your inbox or draft a reply
   pocketdesk reply --to <e> --subject <s> --body <b> [--confirm]
-                                          Preview reply (requires --confirm to actually send)
+                                          Preview email reply (requires --confirm to send)
+  pocketdesk phone <battery|notifications|speak|clipboard|sms>
+                                          Run Android Termux:API phone actions
+  pocketdesk setup                        Configure Gmail App Password, AI key & Telegram token
   pocketdesk bot                          Run 24/7 Telegram assistant polling in Termux
   pocketdesk server [--port 8787]         Start $9/mo SaaS API, landing page & WhatsApp webhooks
-  pocketdesk license issue --email <e> [--days 30]
-  pocketdesk license approve --tx <hash> [--days 30]
-  pocketdesk license list | claims        Manage 1-month Pro subscription keys locally
+  pocketdesk license issue|approve|list|claims
 `);
 }
 
@@ -120,11 +128,53 @@ async function main() {
   if (command === 'demo') {
     const emails = getDemoEmails();
     const res = await runAssistantTask({
-      prompt: 'Summarize my inbox, flag any suspicious text, and draft a reply to the top email.',
+      prompt: 'Summarize my inbox and flag any suspicious text.',
       emails,
       settings: {},
     });
     console.log(res.answer);
+    return;
+  }
+
+  if (command === 'write') {
+    const prompt = flags._.join(' ').trim();
+    if (!prompt) throw new Error('Usage: pocketdesk write "polite message saying I will be 10 mins late"');
+    const emails = await loadEmails(settings, { limit: 5, forceDemo: Boolean(flags.demo) });
+    const res = await runAssistantTask({ prompt: `Write a message: ${prompt}`, emails, settings });
+    console.log(res.answer);
+    return;
+  }
+
+  if (command === 'chat') {
+    const emails = await loadEmails(settings, { limit: 8, forceDemo: Boolean(flags.demo) });
+    const history = [];
+    const rl = readline.createInterface({ input, output });
+    console.log('PocketDesk Interactive Chat (type "exit" to quit)\n');
+    try {
+      while (true) {
+        const line = (await rl.question('you> ')).trim();
+        if (!line || line === 'exit' || line === 'quit') break;
+        const res = await runAssistantTask({ prompt: line, emails, history, settings });
+        history.push({ role: 'user', text: line }, { role: 'assistant', text: res.answer });
+        console.log(`\npocketdesk> ${res.answer}\n`);
+      }
+    } finally {
+      rl.close();
+    }
+    return;
+  }
+
+  if (command === 'phone') {
+    const action = flags._[0] || 'battery';
+    if (action === 'battery') console.log(JSON.stringify(await getPhoneBattery(), null, 2));
+    else if (action === 'notifications') console.log(JSON.stringify(await getPhoneNotifications(), null, 2));
+    else if (action === 'speak') console.log(JSON.stringify(await speakOnPhone(flags._.slice(1).join(' ') || 'PocketDesk AI ready'), null, 2));
+    else if (action === 'clipboard') console.log(JSON.stringify(await setPhoneClipboard(flags._.slice(1).join(' ') || ''), null, 2));
+    else if (action === 'sms') {
+      console.log(JSON.stringify(await sendPhoneSms({ number: flags.to, text: flags.body || flags._.slice(1).join(' '), confirm: Boolean(flags.confirm) }), null, 2));
+    } else {
+      throw new Error(`Unknown phone action: ${action}`);
+    }
     return;
   }
 
