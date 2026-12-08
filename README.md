@@ -77,6 +77,18 @@ node ./bin/pocketdesk.mjs setup
 ### Daily Commands
 
 ```bash
+# Interactive conversational AI (talk, summarize, draft messages, check phone)
+node ./bin/pocketdesk.mjs chat
+
+# Write a custom message or reply
+node ./bin/pocketdesk.mjs write "polite WhatsApp message saying I will ship tonight"
+
+# Control Android Termux:API phone utilities safely
+node ./bin/pocketdesk.mjs phone battery
+node ./bin/pocketdesk.mjs phone notifications
+node ./bin/pocketdesk.mjs phone speak "You have 2 unread emails"
+node ./bin/pocketdesk.mjs phone sms --to "+919876543210" --body "Confirmed" --confirm
+
 # Summarize latest unread emails
 pocketdesk digest --unread
 
