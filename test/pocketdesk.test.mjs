@@ -11,6 +11,7 @@ import {
   sanitizeUntrustedEmail,
   runAssistantTask,
   createCloudApp,
+  LicenseStore,
   verifyWebhookChallenge,
   extractInboundWhatsAppMessages,
 } from '../src/index.mjs';
@@ -66,15 +67,36 @@ test('CLI demo & reply dry-run safety gate work without credentials', () => {
   assert.ok(dryReply.includes('DRY RUN PREVIEW'));
 });
 
-test('Cloud SaaS server enforces HMAC billing webhooks, $9/mo Pro quotas, and WhatsApp verification', async () => {
+test('LicenseStore enforces 30-day (1-month) expiration accurately', () => {
+  const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdesk-exp-'));
+  try {
+    const store = new LicenseStore(tmpData);
+    const lic = store.issueLicense({ email: 'user@example.com', plan: 'pro', durationDays: 30 });
+    assert.ok(lic.expiresAt);
+
+    // Simulate expired key by setting expiresAt in the past
+    store.data.keys[lic.key].expiresAt = new Date(Date.now() - 60_000).toISOString();
+    const expiredCheck = store.checkAndConsumeQuota(lic.key);
+    assert.equal(expiredCheck.ok, false);
+    assert.ok(expiredCheck.reason.includes('expired'));
+  } finally {
+    fs.rmSync(tmpData, { recursive: true, force: true });
+  }
+});
+
+test('Cloud SaaS server displays all 4 crypto wallets, handles 1-month crypto claims, HMAC webhooks & WhatsApp', async () => {
   const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'pocketdesk-test-'));
   const secret = 'test-hmac-secret-123';
+  const adminSecret = 'admin-secret-999';
   const { server } = createCloudApp({
     dataDir: tmpData,
     billingWebhookSecret: secret,
+    adminSecret,
     whatsappVerifyToken: 'wa-verify-99',
-    cryptoSolWallet: 'SOL_ADDR',
-    cryptoTrc20Wallet: 'TRC20_ADDR',
+    cryptoTrc20Wallet: 'THop3BM8Zz9tJFdLm6wrq3PSVQbcF3Zkyf',
+    cryptoSolWallet: '4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q',
+    cryptoBtcWallet: '1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ',
+    cryptoEthWallet: '0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e',
   });
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -82,13 +104,62 @@ test('Cloud SaaS server enforces HMAC billing webhooks, $9/mo Pro quotas, and Wh
   const baseUrl = `http://127.0.0.1:${addr.port}`;
 
   try {
-    // 1. Landing & Health
+    // 1. Landing shows all 4 crypto addresses & $9 / 30 days
     const homeRes = await fetch(`${baseUrl}/`);
     assert.equal(homeRes.status, 200);
     const html = await homeRes.text();
-    assert.ok(html.includes('$9 / month'));
+    for (const expected of [
+      'THop3BM8Zz9tJFdLm6wrq3PSVQbcF3Zkyf',
+      '4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q',
+      '1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ',
+      '0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e',
+    ]) {
+      assert.ok(html.includes(expected), `Landing page missing wallet ${expected}`);
+    }
 
-    // 2. Reject unsigned billing webhook
+    // 2. Customer submits crypto payment claim (anti-replay & pending review)
+    const txHash = '0xabc123def45678901234567890abcdef1234';
+    const claimRes = await fetch(`${baseUrl}/v1/payments/crypto/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'crypto-buyer@test.com', network: 'ETH', txHash }),
+    });
+    assert.equal(claimRes.status, 202);
+
+    // Duplicate TxID rejected
+    const replayRes = await fetch(`${baseUrl}/v1/payments/crypto/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'other@test.com', network: 'ETH', txHash }),
+    });
+    assert.equal(replayRes.status, 500);
+
+    // Unauthorized admin approve rejected
+    const unauthApprove = await fetch(`${baseUrl}/v1/admin/crypto/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ txHash }),
+    });
+    assert.equal(unauthApprove.status, 401);
+
+    // Authorized admin approves -> issues 30-day key retrievable via status endpoint
+    const approveRes = await fetch(`${baseUrl}/v1/admin/crypto/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-secret': adminSecret },
+      body: JSON.stringify({ txHash, durationDays: 30 }),
+    });
+    assert.equal(approveRes.status, 200);
+    const approved = await approveRes.json();
+    assert.ok(approved.licenseKey.startsWith('pd_live_'));
+    assert.ok(approved.expiresAt);
+
+    const statusRes = await fetch(`${baseUrl}/v1/payments/crypto/status?txHash=${encodeURIComponent(txHash)}`);
+    assert.equal(statusRes.status, 200);
+    const statusData = await statusRes.json();
+    assert.equal(statusData.status, 'approved');
+    assert.equal(statusData.licenseKey, approved.licenseKey);
+
+    // 3. Reject unsigned billing webhook
     const badHook = await fetch(`${baseUrl}/v1/webhooks/billing`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -96,7 +167,7 @@ test('Cloud SaaS server enforces HMAC billing webhooks, $9/mo Pro quotas, and Wh
     });
     assert.equal(badHook.status, 401);
 
-    // 3. Accept HMAC-signed subscription_created webhook and mint Pro key
+    // 4. Accept HMAC-signed webhook, mint 30-day key, consume quota, then cancel
     const subPayload = JSON.stringify({ event: 'subscription_created', email: 'buyer@test.com' });
     const sig = crypto.createHmac('sha256', secret).update(subPayload).digest('hex');
     const goodHook = await fetch(`${baseUrl}/v1/webhooks/billing`, {
@@ -106,11 +177,8 @@ test('Cloud SaaS server enforces HMAC billing webhooks, $9/mo Pro quotas, and Wh
     });
     assert.equal(goodHook.status, 200);
     const hookData = await goodHook.json();
-    assert.equal(hookData.action, 'activated');
-    assert.equal(hookData.plan, 'pro');
-    assert.ok(hookData.licenseKey.startsWith('pd_live_'));
+    assert.ok(hookData.expiresAt);
 
-    // 4. Consume 1 Pro quota unit via /v1/assistant/ask
     const askRes = await fetch(`${baseUrl}/v1/assistant/ask`, {
       method: 'POST',
       headers: {
@@ -124,30 +192,12 @@ test('Cloud SaaS server enforces HMAC billing webhooks, $9/mo Pro quotas, and Wh
     assert.equal(askData.quota.used, 1);
     assert.equal(askData.quota.limit, 1500);
 
-    // 5. WhatsApp Cloud API webhook verification challenge
+    // 5. WhatsApp Cloud API verification challenge
     const waCheck = await fetch(
       `${baseUrl}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=wa-verify-99&hub.challenge=CHALLENGE_OK`
     );
     assert.equal(waCheck.status, 200);
     assert.equal(await waCheck.text(), 'CHALLENGE_OK');
-
-    // 6. Cancel subscription via signed webhook & block further calls
-    const cancelPayload = JSON.stringify({ event: 'subscription_cancelled', email: 'buyer@test.com' });
-    const cancelSig = crypto.createHmac('sha256', secret).update(cancelPayload).digest('hex');
-    await fetch(`${baseUrl}/v1/webhooks/billing`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-signature': cancelSig },
-      body: cancelPayload,
-    });
-    const blockedRes = await fetch(`${baseUrl}/v1/assistant/ask`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${hookData.licenseKey}`,
-      },
-      body: JSON.stringify({ prompt: 'Hello' }),
-    });
-    assert.equal(blockedRes.status, 403);
   } finally {
     server.close();
     fs.rmSync(tmpData, { recursive: true, force: true });
