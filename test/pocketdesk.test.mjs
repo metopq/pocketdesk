@@ -104,7 +104,7 @@ test('Cloud SaaS server displays all 4 crypto wallets, handles 1-month crypto cl
   const baseUrl = `http://127.0.0.1:${addr.port}`;
 
   try {
-    // 1. Landing shows all 4 crypto addresses & $9 / 30 days
+    // 1. Landing shows all 4 crypto addresses, model lineup & $9 / 30 days
     const homeRes = await fetch(`${baseUrl}/`);
     assert.equal(homeRes.status, 200);
     const html = await homeRes.text();
@@ -113,9 +113,16 @@ test('Cloud SaaS server displays all 4 crypto wallets, handles 1-month crypto cl
       '4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q',
       '1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ',
       '0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e',
+      'gemini-2.5-flash',
+      'gpt-4o-mini',
     ]) {
-      assert.ok(html.includes(expected), `Landing page missing wallet ${expected}`);
+      assert.ok(html.includes(expected), `Landing page missing expected item: ${expected}`);
     }
+
+    const healthRes = await fetch(`${baseUrl}/health`);
+    assert.equal(healthRes.status, 200);
+    const healthJson = await healthRes.json();
+    assert.equal(healthJson.models.continuousUpgrades, true);
 
     // 2. Customer submits crypto payment claim (anti-replay & pending review)
     const txHash = '0xabc123def45678901234567890abcdef1234';
