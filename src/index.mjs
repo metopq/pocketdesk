@@ -12,5 +12,13 @@ export {
   extractInboundWhatsAppMessages,
   sendWhatsAppText,
 } from './channels/whatsapp-cloud.mjs';
+export {
+  getPhoneBattery,
+  getPhoneNotifications,
+  speakOnPhone,
+  setPhoneClipboard,
+  showPhoneToast,
+  sendPhoneSms,
+} from './phone/termux-bridge.mjs';
 export { LicenseStore, PLAN_LIMITS, verifyHmacSignature } from './server/licenses.mjs';
 export { createCloudApp } from './server/cloud-server.mjs';
