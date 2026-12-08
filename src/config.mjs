@@ -56,9 +56,12 @@ export function loadSettings(cwd = process.cwd()) {
     port: Number(get('PORT', 'port', '8787')),
     dataDir: get('POCKETDESK_DATA_DIR', 'dataDir', path.join(cwd, 'data')),
     billingWebhookSecret: get('BILLING_WEBHOOK_SECRET', 'billingWebhookSecret'),
+    adminSecret: get('POCKETDESK_ADMIN_SECRET', 'adminSecret'),
     stripeCheckoutUrl: get('STRIPE_CHECKOUT_URL', 'stripeCheckoutUrl'),
-    cryptoSolWallet: get('CRYPTO_SOL_WALLET', 'cryptoSolWallet', '4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q'),
     cryptoTrc20Wallet: get('CRYPTO_TRC20_WALLET', 'cryptoTrc20Wallet', 'THop3BM8Zz9tJFdLm6wrq3PSVQbcF3Zkyf'),
+    cryptoSolWallet: get('CRYPTO_SOL_WALLET', 'cryptoSolWallet', '4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q'),
+    cryptoBtcWallet: get('CRYPTO_BTC_WALLET', 'cryptoBtcWallet', '1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ'),
+    cryptoEthWallet: get('CRYPTO_ETH_WALLET', 'cryptoEthWallet', '0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e'),
   };
 }
 
