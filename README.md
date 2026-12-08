@@ -22,6 +22,40 @@
 ### `$9 / 30-Day` Cloud Portal & Crypto Checkout
 ![PocketDesk $9/mo SaaS Portal](docs/saas-checkout-preview.png)
 
+### How It Looks After Payment & Live Pro Working
+![PocketDesk After Payment and Working](docs/after-payment-working.png)
+
+---
+
+## AI Models Included (Continuously Upgraded)
+
+Subscribers get bundled monthly AI quota (`1,500` Pro actions / 30 days) powered by leading production models configured server-side — **we continuously upgrade the underlying models automatically without requiring users to update Termux**:
+
+| Tier | Models Active Now | Upgrade Policy |
+| :--- | :--- | :--- |
+| **Pro Cloud Pass (`$9 / 30 days`)** | `gemini-2.5-flash` / `gpt-4o-mini` | **Rolling server-side upgrades** to newer flagship Gemini & OpenAI models at no extra cost |
+| **Open-Source CLI (`$0`)** | Bring Your Own Key (Gemini / OpenAI-compatible) | Configure any model in `.env` or `~/.pocketdesk/config.json` |
+
+*(Inspect active server models live anytime at `GET /health`.)*
+
+---
+
+## How to Start a `$9/mo` Subscription & Get Your 1-Month Key
+
+### For Subscribers
+1. **Pay `$9 USD` equivalent** to any wallet listed on the portal (`GET /`):
+   - **USDT (TRC-20):** `THop3BM8Zz9tJFdLm6wrq3PSVQbcF3Zkyf`
+   - **Solana (SOL):** `4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q`
+   - **Bitcoin (BTC):** `1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ`
+   - **Ethereum (ETH):** `0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e`
+2. **Submit Claim on the Portal (`GET /`):** Enter your **Email**, select the **Network**, paste your **Transaction Hash (`TxID`)**, and click **Claim 1-Month Key**.
+3. **Retrieve Your Active Key:** Once confirmed (instantly via webhook or after owner approval), reload `/?txHash=<YOUR_TXHASH>` or check `/v1/payments/crypto/status?txHash=<YOUR_TXHASH>` to reveal your **`pd_live_...`** 30-day key and click **Run Live Pro Test**.
+4. **Use in Termux:**
+   ```bash
+   export POCKETDESK_LICENSE_KEY="pd_live_your_key_here"
+   pocketdesk digest --unread
+   ```
+
 ---
 
 ## Termux Quick Start (Free Open-Source CLI)
