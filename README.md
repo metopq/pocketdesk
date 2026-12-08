@@ -12,7 +12,15 @@
 - **Stage 1 Low-Cost Architecture (`~$0–$15` startup)**:
   - Uses Gmail App Passwords (IMAP/SMTP) or local device OAuth to avoid Google's `$500–$1,000/yr` CASA server audit until you scale past 100 Google OAuth users.
   - Uses **Telegram Bot API** (`$0`) and official **Meta WhatsApp Business Cloud API** (zero unofficial scraping or account ban risk).
-  - Ready-to-deploy `$9/mo` Pro billing webhook (`HMAC-SHA256` signed for LemonSqueezy, Paddle, Stripe, or crypto) and monthly action quota metering (`30` Free vs `1,500` Pro).
+  - Ready-to-deploy `$9/mo` (30-day) subscription backend supporting **BTC, ETH, SOL, TRC-20 USDT** claims, HMAC billing webhooks (NOWPayments / LemonSqueezy / Stripe), and monthly action quota metering (`30` Free vs `1,500` Pro).
+
+## Screenshots
+
+### Termux CLI Demo & 1-Month Key Issuance
+![PocketDesk Termux CLI Demo](docs/cli-demo-preview.png)
+
+### `$9 / 30-Day` Cloud Portal & Crypto Checkout
+![PocketDesk $9/mo SaaS Portal](docs/saas-checkout-preview.png)
 
 ---
 
@@ -59,13 +67,26 @@ cp .env.example .env
 node ./bin/pocketdesk.mjs server --port 8787
 ```
 
-### Endpoints Included
-- `GET /` — Clean landing & `$9/mo` pricing page (card checkout URL + SOL & TRC-20 USDT wallets)
-- `GET /health` — Service health & plan limits
-- `POST /v1/webhooks/billing` — HMAC-SHA256 verified subscription webhook minting/cancelling Pro license keys (`pd_live_...`)
-- `GET /v1/license/verify` — Validates subscriber license key & remaining monthly quota
+### Endpoints & 1-Month Crypto Payment Flow
+- `GET /` — Clean landing & `$9 / 30-day` checkout page displaying **USDT (TRC-20)**, **SOL**, **BTC**, and **ETH** wallets + TxID claim form
+- `GET /health` — Service health, plan limits & active payment wallets
+- `POST /v1/payments/crypto/claim` — Customer submits `{ email, network, txHash }` (anti-replay protected, saved as `pending_review`)
+- `POST /v1/admin/crypto/approve` — Protected by `POCKETDESK_ADMIN_SECRET`; activates a **30-day (`1-month`) `pd_live_...` key**
+- `GET /v1/payments/crypto/status?txHash=...` — Customer checks approval & fetches their active 1-month key
+- `POST /v1/webhooks/billing` — HMAC-SHA256 verified webhook for fully automatic instant **30-day** keys via NOWPayments / Coinbase Commerce / LemonSqueezy / Stripe
+- `GET /v1/license/verify` — Validates subscriber license key, 30-day expiration & remaining monthly quota
 - `POST /v1/assistant/ask` — Metered Pro assistant endpoint
 - `GET & POST /webhooks/whatsapp` — Official Meta WhatsApp Business Cloud API webhook handler
+
+### Issuing or Approving 1-Month Keys via CLI
+```bash
+# Issue a 30-day key immediately after verifying a wallet payment
+node ./bin/pocketdesk.mjs license issue --email customer@example.com --days 30
+
+# Review submitted crypto payment claims and approve by TxHash
+node ./bin/pocketdesk.mjs license claims
+node ./bin/pocketdesk.mjs license approve --tx <txHash> --days 30
+```
 
 ---
 
