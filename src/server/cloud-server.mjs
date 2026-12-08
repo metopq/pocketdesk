@@ -31,6 +31,8 @@ function renderLandingHtml(settings) {
   const btc = settings.cryptoBtcWallet || '1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ';
   const eth = settings.cryptoEthWallet || '0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e';
   const checkout = settings.stripeCheckoutUrl || '#crypto-pay';
+  const geminiModel = settings.geminiModel || 'gemini-2.5-flash';
+  const openaiModel = settings.openaiModel || 'gpt-4o-mini';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -40,15 +42,17 @@ function renderLandingHtml(settings) {
   <title>PocketDesk AI — Termux, Gmail &amp; Messaging Assistant ($9/mo)</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: "Segoe UI", system-ui, sans-serif; background: radial-gradient(circle at top left, #172554, #090d16 60%); color: #f8fafc; margin: 0; padding: 36px 20px; }
+    html { background: #090d16; min-height: 100%; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; background: radial-gradient(circle at top left, #172554, #090d16 60%); background-attachment: fixed; color: #f8fafc; margin: 0; padding: 36px 20px; min-height: 100vh; }
     .wrap { max-width: 960px; margin: 0 auto; }
     .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; font-size: 13px; font-weight: 700; }
     h1 { font-size: 2.5rem; margin: 12px 0 8px; letter-spacing: -0.6px; }
-    p.lead { color: #cbd5e1; font-size: 1.08rem; line-height: 1.5; max-width: 720px; }
-    pre { background: #020617; border: 1px solid #1e293b; padding: 14px 18px; border-radius: 10px; overflow-x: auto; color: #6ee7b7; font-size: 14px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 26px; }
-    .card { background: rgba(15, 23, 42, 0.9); border: 1px solid #334155; border-radius: 14px; padding: 24px; }
+    p.lead { color: #cbd5e1; font-size: 1.08rem; line-height: 1.5; max-width: 740px; }
+    pre { background: #020617; border: 1px solid #1e293b; padding: 14px 18px; border-radius: 10px; overflow-x: auto; color: #6ee7b7; font-size: 13.5px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 24px; }
+    .card { background: rgba(15, 23, 42, 0.92); border: 1px solid #334155; border-radius: 14px; padding: 22px; }
     .card.pro { border-color: #38bdf8; box-shadow: 0 12px 32px rgba(14, 165, 233, 0.14); }
+    .card.active-card { border-color: #10b981; background: rgba(6, 78, 59, 0.22); margin-top: 18px; display: none; }
     .price { font-size: 2rem; font-weight: 800; color: #38bdf8; margin: 6px 0 12px; }
     ul { padding-left: 18px; color: #cbd5e1; line-height: 1.65; }
     .wallet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; margin-top: 14px; }
@@ -59,15 +63,33 @@ function renderLandingHtml(settings) {
     @media (max-width: 720px) { .form-row { grid-template-columns: 1fr; } }
     input, select { padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #020617; color: #f8fafc; font-size: 14px; }
     button, .btn { padding: 10px 18px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
+    button.green-btn { background: #059669; }
+    .status-pill { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); font-size: 12px; font-weight: 700; }
+    .key-box { background: #020617; border: 1px solid #10b981; padding: 12px 14px; border-radius: 10px; margin: 12px 0; font-family: "Cascadia Code", Consolas, monospace; font-size: 14px; color: #6ee7b7; word-break: break-all; }
     #claim-status { margin-top: 10px; font-size: 13.5px; color: #6ee7b7; }
+    #live-answer { white-space: pre-wrap; font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; background: #020617; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; color: #e2e8f0; margin-top: 12px; display: none; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <span class="badge">Termux CLI + Cloud AI SaaS &bull; Zero Runtime Dependencies</span>
+    <span class="badge">Termux CLI + Cloud AI SaaS &bull; Active Models: ${escapeHtml(geminiModel)} / ${escapeHtml(openaiModel)} (Continuously Upgraded)</span>
     <h1>PocketDesk AI</h1>
-    <p class="lead">Manage your Gmail, Telegram Bot, and official WhatsApp Cloud API workflows directly from Termux or chat. Reads, summarizes, flags email prompt-injection, and drafts replies with a strict confirmation gate.</p>
+    <p class="lead">Manage your Gmail, Telegram Bot, and official WhatsApp Cloud API workflows directly from Termux or chat. Models are upgraded continuously server-side with zero client reinstall required.</p>
     <pre>pkg install -y nodejs-lts git &amp;&amp; git clone https://github.com/metopq/pocketdesk.git &amp;&amp; node pocketdesk/bin/pocketdesk.mjs demo</pre>
+
+    <div id="active-key-panel" class="card active-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <span class="status-pill" id="active-pill">PAYMENT VERIFIED &bull; 1-MONTH PRO KEY ACTIVE</span>
+        <span style="font-size:13px;color:#cbd5e1;" id="active-meta"></span>
+      </div>
+      <div class="key-box" id="active-key-display"></div>
+      <p style="font-size:13.5px;color:#cbd5e1;margin:0 0 10px;">Use in Termux: <code id="termux-cmd"></code></p>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <input id="test-prompt" type="text" value="Summarize my inbox and draft a reply to the invoice" style="flex:1;min-width:260px;" />
+        <button id="test-run-btn" type="button" class="green-btn">Run Live Pro Test</button>
+      </div>
+      <div id="live-answer"></div>
+    </div>
 
     <div class="cards">
       <div class="card">
@@ -85,17 +107,17 @@ function renderLandingHtml(settings) {
         <div class="price">$9 <span style="font-size:1rem;color:#94a3b8;font-weight:500;">/ 30 days</span></div>
         <ul>
           <li>30-day activated <code>pd_live_...</code> license key</li>
-          <li>${PLAN_LIMITS.pro.monthlyActions} AI actions / month (Gemini Flash / GPT-4o-mini included)</li>
+          <li>${PLAN_LIMITS.pro.monthlyActions} AI actions / month (<strong>${escapeHtml(geminiModel)}</strong> &amp; <strong>${escapeHtml(openaiModel)}</strong>)</li>
           <li>24/7 Telegram &amp; Official WhatsApp Cloud API webhooks</li>
-          <li>Instant activation via webhook or direct crypto TxID claim</li>
+          <li>Automatic rolling AI model upgrades included</li>
         </ul>
         <a class="btn" href="${escapeHtml(checkout)}">Get 1-Month Pro Key ($9)</a>
       </div>
     </div>
 
     <div id="crypto-pay" class="card" style="margin-top:22px;">
-      <h3 style="margin-top:0;">Pay $9 in Crypto &rarr; Get a 1-Month (30-Day) License Key</h3>
-      <p style="color:#94a3b8;font-size:14px;margin:4px 0 10px;">Send <strong>$9 USD equivalent</strong> to any wallet below, then submit your email and transaction hash (TxID) to register your 30-day key:</p>
+      <h3 style="margin-top:0;">1. Pay $9 in Crypto &rarr; 2. Claim &amp; Activate 1-Month (30-Day) Key</h3>
+      <p style="color:#94a3b8;font-size:14px;margin:4px 0 10px;">Send <strong>$9 USD equivalent</strong> to any wallet below, then submit your email &amp; TxHash (or paste an existing TxHash to retrieve your active key):</p>
       <div class="wallet-grid">
         <div class="wallet"><label>USDT (TRC-20)</label><code>${escapeHtml(trc20)}</code></div>
         <div class="wallet"><label>Solana (SOL)</label><code>${escapeHtml(sol)}</code></div>
@@ -118,6 +140,46 @@ function renderLandingHtml(settings) {
     </div>
   </div>
   <script>
+    async function loadTxStatus(txHash, autoTest) {
+      const res = await fetch('/v1/payments/crypto/status?txHash=' + encodeURIComponent(txHash));
+      if (!res.ok) return;
+      const st = await res.json();
+      const statusEl = document.getElementById('claim-status');
+      if (st.status === 'approved' && st.licenseKey) {
+        const panel = document.getElementById('active-key-panel');
+        panel.style.display = 'block';
+        document.getElementById('active-key-display').textContent = 'License Key: ' + st.licenseKey;
+        document.getElementById('active-meta').textContent = 'Plan: Pro ($9/mo) | Expires: ' + (st.expiresAt || '').slice(0, 10);
+        document.getElementById('termux-cmd').textContent = 'POCKETDESK_LICENSE_KEY="' + st.licenseKey + '" pocketdesk digest --unread';
+        window.__activeKey = st.licenseKey;
+        statusEl.textContent = 'Approved! Your 1-month Pro key is active above.';
+        if (autoTest) {
+          await runLiveTest();
+        }
+      } else {
+        statusEl.textContent = 'Payment claim status: ' + st.status + ' (' + st.network + ')';
+      }
+    }
+
+    async function runLiveTest() {
+      if (!window.__activeKey) return;
+      const ansEl = document.getElementById('live-answer');
+      const prompt = document.getElementById('test-prompt').value.trim();
+      const res = await fetch('/v1/assistant/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + window.__activeKey },
+        body: JSON.stringify({ prompt }),
+      });
+      const data = await res.json();
+      ansEl.style.display = 'block';
+      if (res.ok) {
+        ansEl.textContent = '[Quota used: ' + data.quota.used + '/' + data.quota.limit + ' | Engine: ' + data.provider + ']\\n\\n' + data.answer;
+      } else {
+        ansEl.textContent = 'Error: ' + (data.error || 'Failed');
+      }
+    }
+
+    document.getElementById('test-run-btn')?.addEventListener('click', runLiveTest);
     document.getElementById('claim-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const statusEl = document.getElementById('claim-status');
@@ -130,10 +192,21 @@ function renderLandingHtml(settings) {
         body: JSON.stringify({ email, network, txHash }),
       });
       const data = await res.json();
-      statusEl.textContent = res.ok
-        ? 'Submitted! Tx recorded (' + data.status + '). Check status anytime at /v1/payments/crypto/status?txHash=' + encodeURIComponent(txHash)
-        : 'Error: ' + (data.error || 'Failed');
+      if (res.ok) {
+        statusEl.textContent = 'Submitted! Tx recorded (' + data.status + '). Checking status...';
+        await loadTxStatus(txHash, false);
+      } else {
+        statusEl.textContent = 'Notice: ' + (data.error || 'Failed') + ' — checking existing status...';
+        await loadTxStatus(txHash, false);
+      }
     });
+
+    const params = new URLSearchParams(window.location.search);
+    const qTx = params.get('txHash');
+    if (qTx) {
+      document.getElementById('txHash').value = qTx;
+      loadTxStatus(qTx, params.get('autotest') === '1');
+    }
   </script>
 </body>
 </html>`;
@@ -183,7 +256,17 @@ export function createCloudApp(settings) {
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/health') {
-        sendJson(res, 200, { ok: true, service: 'pocketdesk-cloud', plans: PLAN_LIMITS, wallets });
+        sendJson(res, 200, {
+          ok: true,
+          service: 'pocketdesk-cloud',
+          plans: PLAN_LIMITS,
+          wallets,
+          models: {
+            gemini: settings.geminiModel || 'gemini-2.5-flash',
+            openaiCompatible: settings.openaiModel || 'gpt-4o-mini',
+            continuousUpgrades: true,
+          },
+        });
         return;
       }
 
