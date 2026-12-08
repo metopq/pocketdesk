@@ -12,6 +12,8 @@ import {
   runAssistantTask,
   createCloudApp,
   LicenseStore,
+  sendPhoneSms,
+  getPhoneBattery,
   verifyWebhookChallenge,
   extractInboundWhatsAppMessages,
 } from '../src/index.mjs';
@@ -44,15 +46,41 @@ test('parseImapFetchBlock extracts From, Subject, Date and clean snippet', () =>
   assert.equal(msg.snippet, 'Hello Rashid , please confirm receipt.');
 });
 
-test('runAssistantTask offline fallback drafts replies without sending', async () => {
+test('runAssistantTask handles greetings, custom message writing, replies, and summaries', async () => {
+  const emails = getDemoEmails();
+  const hiRes = await runAssistantTask({ prompt: 'hi what can you do', emails, settings: {} });
+  assert.ok(hiRes.answer.includes('PocketDesk AI'));
+
+  const writeRes = await runAssistantTask({
+    prompt: 'write a WhatsApp message saying I am delivering the release tonight',
+    emails,
+    settings: {},
+  });
+  assert.ok(writeRes.answer.includes('Composed Message Draft'));
+
+  const replyRes = await runAssistantTask({
+    prompt: 'reply to the talent email say tomorrow 4pm works',
+    emails,
+    settings: {},
+  });
+  assert.ok(replyRes.answer.includes('Drafted Reply Ready'));
+
   const res = await runAssistantTask({
-    prompt: 'Summarize unread and draft reply',
-    emails: getDemoEmails(),
+    prompt: 'Summarize unread emails',
+    emails,
     settings: {},
   });
   assert.equal(res.provider, 'offline-fallback');
   assert.ok(res.answer.includes('Invoice #4821'));
-  assert.ok(res.answer.includes('Suggested Draft Reply (NOT sent'));
+});
+
+test('phone bridge dry-run gates SMS send and handles missing Termux binaries gracefully', async () => {
+  const drySms = await sendPhoneSms({ number: '+919876543210', text: 'On my way', confirm: false });
+  assert.equal(drySms.sent, false);
+  assert.equal(drySms.dryRun, true);
+
+  const bat = await getPhoneBattery();
+  assert.equal(typeof bat.available, 'boolean');
 });
 
 test('CLI demo & reply dry-run safety gate work without credentials', () => {
