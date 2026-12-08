@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { getDemoEmails, fetchGmailMessages } from '../gmail/imap-client.mjs';
 import { runAssistantTask } from '../ai/assistant.mjs';
@@ -16,58 +17,124 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function constantTimeMatch(a, b) {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function renderLandingHtml(settings) {
-  const checkout = settings.stripeCheckoutUrl || '#pricing';
+  const trc20 = settings.cryptoTrc20Wallet || 'THop3BM8Zz9tJFdLm6wrq3PSVQbcF3Zkyf';
+  const sol = settings.cryptoSolWallet || '4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q';
+  const btc = settings.cryptoBtcWallet || '1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ';
+  const eth = settings.cryptoEthWallet || '0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e';
+  const checkout = settings.stripeCheckoutUrl || '#crypto-pay';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PocketDesk AI — Manage Gmail &amp; Messaging from Termux ($9/mo)</title>
+  <title>PocketDesk AI — Termux, Gmail &amp; Messaging Assistant ($9/mo)</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; margin: 0; padding: 40px 20px; }
-    .wrap { max-width: 820px; margin: 0 auto; }
-    h1 { font-size: 2.3rem; margin-bottom: 10px; }
-    p.lead { color: #cbd5e1; font-size: 1.1rem; line-height: 1.5; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-top: 28px; }
-    .card { background: #111827; border: 1px solid #334155; border-radius: 12px; padding: 22px; }
-    .price { font-size: 1.9rem; font-weight: 800; color: #38bdf8; margin: 8px 0; }
-    pre { background: #020617; padding: 14px; border-radius: 8px; overflow-x: auto; color: #a5f3fc; }
-    .btn { display: inline-block; margin-top: 12px; padding: 10px 18px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; }
-    code { color: #7dd3fc; }
+    * { box-sizing: border-box; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; background: radial-gradient(circle at top left, #172554, #090d16 60%); color: #f8fafc; margin: 0; padding: 36px 20px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; font-size: 13px; font-weight: 700; }
+    h1 { font-size: 2.5rem; margin: 12px 0 8px; letter-spacing: -0.6px; }
+    p.lead { color: #cbd5e1; font-size: 1.08rem; line-height: 1.5; max-width: 720px; }
+    pre { background: #020617; border: 1px solid #1e293b; padding: 14px 18px; border-radius: 10px; overflow-x: auto; color: #6ee7b7; font-size: 14px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 26px; }
+    .card { background: rgba(15, 23, 42, 0.9); border: 1px solid #334155; border-radius: 14px; padding: 24px; }
+    .card.pro { border-color: #38bdf8; box-shadow: 0 12px 32px rgba(14, 165, 233, 0.14); }
+    .price { font-size: 2rem; font-weight: 800; color: #38bdf8; margin: 6px 0 12px; }
+    ul { padding-left: 18px; color: #cbd5e1; line-height: 1.65; }
+    .wallet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 12px; margin-top: 14px; }
+    .wallet { background: #020617; border: 1px solid #1e293b; border-radius: 10px; padding: 12px 14px; }
+    .wallet label { display: block; font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 4px; text-transform: uppercase; }
+    .wallet code { font-size: 12.5px; color: #e2e8f0; word-break: break-all; }
+    .form-row { display: grid; grid-template-columns: 1fr 180px 1.2fr auto; gap: 10px; margin-top: 16px; }
+    @media (max-width: 720px) { .form-row { grid-template-columns: 1fr; } }
+    input, select { padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #020617; color: #f8fafc; font-size: 14px; }
+    button, .btn { padding: 10px 18px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
+    #claim-status { margin-top: 10px; font-size: 13.5px; color: #6ee7b7; }
   </style>
 </head>
 <body>
   <div class="wrap">
+    <span class="badge">Termux CLI + Cloud AI SaaS &bull; Zero Runtime Dependencies</span>
     <h1>PocketDesk AI</h1>
-    <p class="lead">Your personal Termux, Gmail, Telegram &amp; WhatsApp Cloud AI executive assistant. Read, summarize, ask anything, and draft replies — never auto-sends without confirmation.</p>
-    <pre>pkg install nodejs-lts &amp;&amp; npx pocketdesk demo</pre>
-    <div id="pricing" class="cards">
+    <p class="lead">Manage your Gmail, Telegram Bot, and official WhatsApp Cloud API workflows directly from Termux or chat. Reads, summarizes, flags email prompt-injection, and drafts replies with a strict confirmation gate.</p>
+    <pre>pkg install -y nodejs-lts git &amp;&amp; git clone https://github.com/metopq/pocketdesk.git &amp;&amp; node pocketdesk/bin/pocketdesk.mjs demo</pre>
+
+    <div class="cards">
       <div class="card">
-        <h3>Open-Source CLI (Free)</h3>
+        <h3>Open-Source CLI</h3>
         <div class="price">$0</div>
         <ul>
           <li>Full Termux CLI &amp; local Gmail App Password IMAP/SMTP</li>
+          <li>Prompt-injection sanitizer &amp; dry-run reply safety gate</li>
           <li>Bring-Your-Own AI Key (Gemini / OpenAI)</li>
           <li>${PLAN_LIMITS.free.monthlyActions} hosted cloud actions / month</li>
         </ul>
       </div>
-      <div class="card">
-        <h3>Cloud Pro</h3>
-        <div class="price">$9 / month</div>
+      <div class="card pro">
+        <h3>Pro Cloud Pass (1 Month)</h3>
+        <div class="price">$9 <span style="font-size:1rem;color:#94a3b8;font-weight:500;">/ 30 days</span></div>
         <ul>
+          <li>30-day activated <code>pd_live_...</code> license key</li>
+          <li>${PLAN_LIMITS.pro.monthlyActions} AI actions / month (Gemini Flash / GPT-4o-mini included)</li>
           <li>24/7 Telegram &amp; Official WhatsApp Cloud API webhooks</li>
-          <li>Scheduled morning inbox briefings</li>
-          <li>${PLAN_LIMITS.pro.monthlyActions} AI actions / month included</li>
+          <li>Instant activation via webhook or direct crypto TxID claim</li>
         </ul>
-        <a class="btn" href="${escapeHtml(checkout)}">Subscribe $9/mo</a>
-        <p style="font-size:0.85rem;color:#94a3b8;margin-top:12px;">
-          Crypto: SOL <code>${escapeHtml(settings.cryptoSolWallet)}</code><br/>
-          TRC-20 USDT <code>${escapeHtml(settings.cryptoTrc20Wallet)}</code>
-        </p>
+        <a class="btn" href="${escapeHtml(checkout)}">Get 1-Month Pro Key ($9)</a>
       </div>
     </div>
+
+    <div id="crypto-pay" class="card" style="margin-top:22px;">
+      <h3 style="margin-top:0;">Pay $9 in Crypto &rarr; Get a 1-Month (30-Day) License Key</h3>
+      <p style="color:#94a3b8;font-size:14px;margin:4px 0 10px;">Send <strong>$9 USD equivalent</strong> to any wallet below, then submit your email and transaction hash (TxID) to register your 30-day key:</p>
+      <div class="wallet-grid">
+        <div class="wallet"><label>USDT (TRC-20)</label><code>${escapeHtml(trc20)}</code></div>
+        <div class="wallet"><label>Solana (SOL)</label><code>${escapeHtml(sol)}</code></div>
+        <div class="wallet"><label>Bitcoin (BTC)</label><code>${escapeHtml(btc)}</code></div>
+        <div class="wallet"><label>Ethereum (ETH)</label><code>${escapeHtml(eth)}</code></div>
+      </div>
+
+      <form id="claim-form" class="form-row">
+        <input id="email" type="email" placeholder="Your email (for key)" required />
+        <select id="network">
+          <option value="TRC20_USDT">USDT (TRC-20)</option>
+          <option value="SOL">Solana (SOL)</option>
+          <option value="BTC">Bitcoin (BTC)</option>
+          <option value="ETH">Ethereum (ETH)</option>
+        </select>
+        <input id="txHash" type="text" placeholder="Paste Transaction Hash (TxID)" required minlength="16" />
+        <button type="submit">Claim 1-Month Key</button>
+      </form>
+      <div id="claim-status"></div>
+    </div>
   </div>
+  <script>
+    document.getElementById('claim-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('claim-status');
+      const email = document.getElementById('email').value.trim();
+      const network = document.getElementById('network').value;
+      const txHash = document.getElementById('txHash').value.trim();
+      const res = await fetch('/v1/payments/crypto/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, network, txHash }),
+      });
+      const data = await res.json();
+      statusEl.textContent = res.ok
+        ? 'Submitted! Tx recorded (' + data.status + '). Check status anytime at /v1/payments/crypto/status?txHash=' + encodeURIComponent(txHash)
+        : 'Error: ' + (data.error || 'Failed');
+    });
+  </script>
 </body>
 </html>`;
 }
@@ -98,6 +165,13 @@ function sendJson(res, statusCode, payload) {
 export function createCloudApp(settings) {
   const licenses = new LicenseStore(settings.dataDir || './data');
 
+  const wallets = Object.freeze({
+    TRC20_USDT: settings.cryptoTrc20Wallet || 'THop3BM8Zz9tJFdLm6wrq3PSVQbcF3Zkyf',
+    SOL: settings.cryptoSolWallet || '4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q',
+    BTC: settings.cryptoBtcWallet || '1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ',
+    ETH: settings.cryptoEthWallet || '0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e',
+  });
+
   const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
 
@@ -109,7 +183,7 @@ export function createCloudApp(settings) {
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/health') {
-        sendJson(res, 200, { ok: true, service: 'pocketdesk-cloud', plans: PLAN_LIMITS });
+        sendJson(res, 200, { ok: true, service: 'pocketdesk-cloud', plans: PLAN_LIMITS, wallets });
         return;
       }
 
@@ -121,13 +195,72 @@ export function createCloudApp(settings) {
           sendJson(res, 404, { valid: false, error: 'License not found' });
           return;
         }
+        const expired = Boolean(rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now());
         const limit = PLAN_LIMITS[rec.plan]?.monthlyActions ?? PLAN_LIMITS.free.monthlyActions;
         sendJson(res, 200, {
-          valid: rec.status === 'active',
+          valid: rec.status === 'active' && !expired,
           plan: rec.plan,
-          status: rec.status,
+          status: expired ? 'expired' : rec.status,
+          expiresAt: rec.expiresAt,
           usedThisPeriod: rec.usedThisPeriod,
           limit,
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/v1/payments/crypto/claim') {
+        const body = JSON.parse((await readRawBody(req)) || '{}');
+        const claim = licenses.submitCryptoClaim({
+          email: body.email,
+          network: body.network,
+          txHash: body.txHash,
+          amountUsd: body.amountUsd || 9,
+        });
+        sendJson(res, 202, {
+          ok: true,
+          status: claim.status,
+          network: claim.network,
+          payToWallet: wallets[claim.network],
+          txHash: claim.txHash,
+        });
+        return;
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname === '/v1/payments/crypto/status') {
+        const txHash = reqUrl.searchParams.get('txHash') || '';
+        const claim = licenses.listClaims().find((c) => c.txHash === txHash);
+        if (!claim) {
+          sendJson(res, 404, { error: 'Claim not found' });
+          return;
+        }
+        sendJson(res, 200, {
+          txHash: claim.txHash,
+          network: claim.network,
+          status: claim.status,
+          licenseKey: claim.licenseKey,
+          expiresAt: claim.licenseKey ? licenses.getLicense(claim.licenseKey)?.expiresAt : null,
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/v1/admin/crypto/approve') {
+        const adminHeader =
+          req.headers['x-admin-secret'] ||
+          String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+        if (!settings.adminSecret || !constantTimeMatch(adminHeader, settings.adminSecret)) {
+          sendJson(res, 401, { error: 'Unauthorized admin request' });
+          return;
+        }
+        const body = JSON.parse((await readRawBody(req)) || '{}');
+        const approved = licenses.approveCryptoClaim({
+          txHash: body.txHash,
+          durationDays: Number(body.durationDays || 30),
+        });
+        sendJson(res, 200, {
+          ok: true,
+          licenseKey: approved.license.key,
+          expiresAt: approved.license.expiresAt,
+          plan: approved.license.plan,
         });
         return;
       }
@@ -142,21 +275,27 @@ export function createCloudApp(settings) {
           }
         }
         const evt = JSON.parse(raw || '{}');
-        const eventType = evt.event || evt.meta?.event_name || '';
-        const email = evt.email || evt.data?.attributes?.user_email || '';
+        const eventType = String(evt.event || evt.meta?.event_name || evt.payment_status || '');
+        const email = evt.email || evt.order_description || evt.data?.attributes?.user_email || '';
         if (!email) {
           sendJson(res, 400, { error: 'Missing customer email' });
           return;
         }
 
-        if (eventType.includes('cancel') || eventType.includes('expire') || eventType.includes('refund')) {
+        if (/cancel|expire|refund|failed/i.test(eventType)) {
           const updated = licenses.setStatusByEmail({ email, status: 'cancelled' });
           sendJson(res, 200, { ok: true, action: 'cancelled', count: updated.length });
           return;
         }
 
-        const record = licenses.issueLicense({ email, plan: 'pro', status: 'active' });
-        sendJson(res, 200, { ok: true, action: 'activated', licenseKey: record.key, plan: record.plan });
+        const record = licenses.issueLicense({ email, plan: 'pro', status: 'active', durationDays: 30 });
+        sendJson(res, 200, {
+          ok: true,
+          action: 'activated',
+          licenseKey: record.key,
+          plan: record.plan,
+          expiresAt: record.expiresAt,
+        });
         return;
       }
 
@@ -238,5 +377,5 @@ export function createCloudApp(settings) {
     }
   });
 
-  return { server, licenses };
+  return { server, licenses, wallets };
 }
