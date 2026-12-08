@@ -7,6 +7,8 @@ import { runAssistantTask } from '../src/ai/assistant.mjs';
 import { sendTelegramMessage, startTelegramBotLoop } from '../src/channels/telegram.mjs';
 import { createCloudApp } from '../src/server/cloud-server.mjs';
 
+import { LicenseStore } from '../src/server/licenses.mjs';
+
 const VERSION = '1.0.0';
 
 function printHelp() {
@@ -21,6 +23,9 @@ Usage:
                                           Preview reply (requires --confirm to actually send)
   pocketdesk bot                          Run 24/7 Telegram assistant polling in Termux
   pocketdesk server [--port 8787]         Start $9/mo SaaS API, landing page & WhatsApp webhooks
+  pocketdesk license issue --email <e> [--days 30]
+  pocketdesk license approve --tx <hash> [--days 30]
+  pocketdesk license list | claims        Manage 1-month Pro subscription keys locally
 `);
 }
 
@@ -199,6 +204,36 @@ async function main() {
     server.listen(port, () => {
       console.log(`PocketDesk Cloud SaaS running at http://localhost:${port}`);
     });
+    return;
+  }
+
+  if (command === 'license') {
+    const sub = flags._[0] || 'list';
+    const store = new LicenseStore(settings.dataDir || './data');
+    if (sub === 'issue') {
+      if (!flags.email) throw new Error('Pass --email buyer@example.com');
+      const rec = store.issueLicense({
+        email: flags.email,
+        plan: flags.plan || 'pro',
+        durationDays: Number(flags.days || 30),
+      });
+      console.log(JSON.stringify(rec, null, 2));
+      return;
+    }
+    if (sub === 'approve') {
+      if (!flags.tx) throw new Error('Pass --tx <txHash>');
+      const res = store.approveCryptoClaim({
+        txHash: flags.tx,
+        durationDays: Number(flags.days || 30),
+      });
+      console.log(JSON.stringify(res, null, 2));
+      return;
+    }
+    if (sub === 'claims') {
+      console.log(JSON.stringify(store.listClaims(), null, 2));
+      return;
+    }
+    console.log(JSON.stringify(store.listLicenses(), null, 2));
     return;
   }
 
