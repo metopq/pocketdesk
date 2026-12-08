@@ -1,0 +1,33 @@
+{
+  "name": "pocketdesk-ai",
+  "version": "1.0.0",
+  "description": "Termux-first AI assistant for managing your own Gmail, Telegram, and official WhatsApp Cloud API workflows, with a $9/mo SaaS backend.",
+  "type": "module",
+  "bin": {
+    "pocketdesk": "bin/pocketdesk.mjs"
+  },
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "start": "node ./bin/pocketdesk.mjs",
+    "server": "node ./bin/pocketdesk.mjs server",
+    "demo": "node ./bin/pocketdesk.mjs demo",
+    "test": "node --test ./test/*.test.mjs"
+  },
+  "keywords": [
+    "termux",
+    "gmail",
+    "whatsapp-cloud-api",
+    "telegram-bot",
+    "ai-assistant",
+    "cli",
+    "saas"
+  ],
+  "author": "Rashid Equbal <rrashidamazon@gmail.com> (https://github.com/metopq)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
