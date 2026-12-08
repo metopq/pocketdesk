@@ -5,6 +5,8 @@
 ![Termux Ready](https://img.shields.io/badge/Termux-Android-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-informational)
 
+**Live Website & `$9` Crypto License Portal (Free Forever on GitHub Pages):** https://metopq.github.io/pocketdesk/
+
 **Termux-first AI personal executive assistant for managing your own Gmail, Telegram Bot, and official WhatsApp Cloud API workflows — packaged with a `$9/mo` SaaS backend.**
 
 - **Zero third-party runtime dependencies**: pure Node.js (`>=18`) TLS IMAP/SMTP, HTTP server, Gemini/OpenAI API client, and webhook security checks — installs fast in Android **Termux**.

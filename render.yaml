@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: pocketdesk-ai-cloud
+    runtime: node
+    plan: free
+    buildCommand: "npm test"
+    startCommand: "node ./bin/pocketdesk.mjs server --port $PORT"
+    envVars:
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: CRYPTO_TRC20_WALLET
+        value: THop3BM8Zz9tJFdLm6wrq3PSVQbcF3Zkyf
+      - key: CRYPTO_SOL_WALLET
+        value: 4wRauQXshS9m4Q1hnWRp57HP6A3di12vGLZ3hfwsrH8Q
+      - key: CRYPTO_BTC_WALLET
+        value: 1EL2AEqxj5YUsRkDSZfdwHayQ3uKpnBCnJ
+      - key: CRYPTO_ETH_WALLET
+        value: 0xe22f846b0a26cdaf66d08e99e5fb9a05ebf7684e
+      - key: BILLING_WEBHOOK_SECRET
+        generateValue: true
+      - key: POCKETDESK_ADMIN_SECRET
+        generateValue: true
