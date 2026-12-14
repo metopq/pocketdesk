@@ -1,0 +1,57 @@
+name: Build Free Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Generate CI Release Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore /tmp/pocketdesk-release.jks \
+            -alias pocketdesk \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass pocketdesk -keypass pocketdesk \
+            -dname "CN=PocketDesk AI, OU=OpenSource, O=metopq, C=IN"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build Signed Release APK
+        working-directory: ./android
+        env:
+          POCKETDESK_KEYSTORE: /tmp/pocketdesk-release.jks
+          POCKETDESK_STORE_PASS: pocketdesk
+          POCKETDESK_KEY_ALIAS: pocketdesk
+          POCKETDESK_KEY_PASS: pocketdesk
+        run: |
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../PocketDesk-Free.apk
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketDesk-Free-APK
+          path: PocketDesk-Free.apk
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes || true
+          gh release create apk-latest PocketDesk-Free.apk \
+            --title "PocketDesk Free Android App (APK)" \
+            --notes "Zero-cost, signed Android APK wrapping PocketDesk AI (https://metopq.github.io/pocketdesk/) with voice mic permission and native WhatsApp, Email, and SMS Intents." \
+            --latest
